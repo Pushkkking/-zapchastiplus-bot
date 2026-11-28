@@ -11,14 +11,14 @@ from telegram.ext import (
     filters,
 )
 
-from config import BOT_TOKEN
+from config import BOT_TOKEN, OWNER_ID
 from database.db import init_db
 from handlers.start import start, receive_name, consent_handler, cancel
 from handlers.menu import menu_handler
 from handlers.profile import edit_name, edit_phone, start_edit_data, show_referral, start_promo_from_profile, start_birthday, save_birthday_handler
 from handlers.cars import (
-    show_cars, add_car_start, car_make, car_model, car_year, car_photo_from_make,
-    car_vin, car_vin_photo, car_plate, delete_car_start, delete_car_handler, car_back, car_photo_confirm,
+    show_cars, add_car_start, car_make, car_model, car_year,
+    car_vin, car_plate, delete_car_start, delete_car_handler, car_back,
 )
 from handlers.requests import (
     start_request, request_car, request_vin, request_text,
@@ -63,7 +63,8 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO,
 )
-
+# Telegram API URLs contain the bot token.
+logging.getLogger('httpx').setLevel(logging.WARNING)
 
 
 async def birthday_bonus_job(context):
@@ -86,12 +87,14 @@ async def birthday_bonus_job(context):
             logging.exception('Birthday bonus failed for user %s', user_id)
 
 def main():
-    init_db()
     if not BOT_TOKEN:
-        raise ValueError('Не найдена переменная BOT_TOKEN в Railway.')
+        raise ValueError('Задайте переменную окружения BOT_TOKEN.')
+    if not OWNER_ID:
+        raise ValueError('Задайте переменную окружения OWNER_ID.')
+    init_db()
 
     app = Application.builder().token(BOT_TOKEN).build()
-    # Railway runs in UTC; 05:00 UTC = 09:00 in Tolyatti/Samara.
+    # 05:00 UTC = 09:00 in Tolyatti/Samara.
     if app.job_queue:
         app.job_queue.run_daily(birthday_bonus_job, time=time(hour=5, minute=0, tzinfo=timezone.utc), name='birthday_bonus')
 
@@ -169,7 +172,6 @@ def main():
             CAR_MAKE: [
                 CallbackQueryHandler(start_customer_reply, pattern=r'^customer_reply:(request|order|general):\d+$'),
                 MessageHandler(filters.Regex(r'^(?:⬅️\s*)?Назад$'), car_back),
-                MessageHandler(filters.Regex(r'^📷 Сфотографировать СТС / VIN$'), car_photo_from_make),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, car_make),
             ],
             CAR_MODEL: [
@@ -187,9 +189,7 @@ def main():
                 CallbackQueryHandler(cashback_use_handler, pattern=r'^cashback_use:\d+$'),
                 CallbackQueryHandler(order_decline_handler, pattern=r'^order_decline:\d+$'),
                 CallbackQueryHandler(start_customer_reply, pattern=r'^customer_reply:(request|order|general):\d+$'),
-                CallbackQueryHandler(car_photo_confirm, pattern=r'^car_photo_confirm:(yes|no)$'),
                 MessageHandler(filters.Regex(r'^(?:⬅️\s*)?Назад$'), car_back),
-                MessageHandler(filters.PHOTO & ~filters.COMMAND, car_vin_photo),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, car_vin),
             ],
             CAR_PLATE: [

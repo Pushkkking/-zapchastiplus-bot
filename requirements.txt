@@ -1,10 +1,3 @@
-python-telegram-bot[job-queue]
-qrcode[pil]
-python-barcode
-Pillow
-numpy
-# Local CPU OCR. Versions are pinned together to avoid Paddle/PaddleOCR/PaddleX
-# initialization and runtime incompatibilities.
---extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cpu/
-paddlepaddle==3.3.1
-paddleocr==3.5.0
+python-telegram-bot[job-queue]==22.8
+qrcode[pil]==8.2
+python-barcode[images]==0.16.1
