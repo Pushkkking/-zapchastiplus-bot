@@ -84,7 +84,7 @@ async def birthday_bonus_job(context):
                     ),
                 )
         except Exception:
-            logging.exception('Birthday bonus failed for user %s', user_id)
+            logging.error('Birthday bonus failed')
 
 def main():
     if not BOT_TOKEN:
@@ -94,9 +94,7 @@ def main():
     init_db()
 
     app = Application.builder().token(BOT_TOKEN).build()
-    # 05:00 UTC = 09:00 in Tolyatti/Samara.
-    if app.job_queue:
-        app.job_queue.run_daily(birthday_bonus_job, time=time(hour=5, minute=0, tzinfo=timezone.utc), name='birthday_bonus')
+    # No automatic customer messages in the website integration pilot.
 
     conv = ConversationHandler(
         entry_points=[
@@ -249,6 +247,8 @@ def main():
     app.add_handler(CallbackQueryHandler(review_handler, pattern=r'^review:\d+:[1-5]$'))
     app.add_handler(CallbackQueryHandler(show_bonus_history, pattern=r'^bonus_history$'))
     app.add_handler(conv)
+    from shop import install
+    install(app)
     print('Бот запущен...')
     app.run_polling()
 
