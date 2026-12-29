@@ -94,7 +94,13 @@ def main():
     init_db()
 
     app = Application.builder().token(BOT_TOKEN).build()
-    # No automatic customer messages in the website integration pilot.
+    # Load linking only after separate approval and configuration.
+    from pathlib import Path as LinkPath
+    if LinkPath('/home/pushkkking/domains/zapplus.ru/buyers-v1/telegram-approved').is_file():
+        from site_link import install as install_site_link
+        install_site_link(app)
+    from shop import install
+    install(app)
 
     conv = ConversationHandler(
         entry_points=[
@@ -247,8 +253,6 @@ def main():
     app.add_handler(CallbackQueryHandler(review_handler, pattern=r'^review:\d+:[1-5]$'))
     app.add_handler(CallbackQueryHandler(show_bonus_history, pattern=r'^bonus_history$'))
     app.add_handler(conv)
-    from shop import install
-    install(app)
     print('Бот запущен...')
     app.run_polling()
 
