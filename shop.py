@@ -13,10 +13,11 @@ from config import OWNER_ID
 
 BASE = "https://zapplus.ru"
 BRIDGE = os.getenv("ZAP_BRIDGE", "/home/pushkkking/domains/zapplus.ru/telegram/bridge.php")
+from interface import show, unsafe
 LABELS = dict(pick="🔍 Подобрать запчасти", search="🔎 Поиск по артикулу",
-              catalog="🛍 Каталог товаров", garage="🚗 Мой гараж", basket="🛒 Корзина",
-              orders="📦 Мои заказы", requests="📋 Мои заявки", favorites="❤️ Избранное",
-              profile="👤 Личный кабинет", contacts="📍 Контакты", manager="💬 Связаться с менеджером")
+              catalog="🛍 Каталог",basket="🛒 Корзина",garage="🚗 Мой гараж",orders="📦 Мои заказы",
+              requests="📋 Мои заявки",favorites="❤️ Избранное",manager="💬 Написать менеджеру",
+              contacts="📍 Контакты",profile="👤 Личный кабинет",settings="⚙️ Настройки")
 HOME = "🏠 Главное меню"
 PICK = dict(vin="По VIN", car="По автомобилю", text="По описанию",
             photo="По фотографии", garage="Из гаража", manager="Помощь менеджера")
@@ -46,7 +47,7 @@ def nav(rows):
     return K(rows + [[B("← Назад", callback_data="zp:back"), B(HOME, callback_data="zp:home")]])
 
 
-async def results(msg, state, messages):
+async def results(msg, state, messages,tg):
     q = state["query"]
     data = await rpc("search", **q)
     if not data or not data["total"]:
@@ -67,7 +68,10 @@ async def results(msg, state, messages):
         if p["analog"]:
             rows.append([B("Посмотреть аналоги", callback_data=f"zp:alt:{i}")])
         if p["stock"] > 0 and p["price"]:
-            rows.append([B("Добавить в корзину", url=link("add", p["id"]))])
+            product=await rpc("store",tg=tg,section="product",id=p["id"])
+            rows.extend([[B(t,url=v) if v.startswith("https://") else B(t,callback_data=v) for t,v in row] for row in product["rows"]])
+        else:
+            rows.append([B("Оставить заявку",url=link("pick","text"))])
         rows.append([B("Помощь менеджера", url=link("pick", "manager"))])
         if p["photo"]:
             try:
@@ -102,11 +106,23 @@ async def handle(update, context):
         messages = cfg.get("messages") or {}
         labels = {k:(cfg.get("labels") or {}).get(k,v) for k,v in LABELS.items() if k not in cfg.get("off",[])}
         action = next((k for k,v in labels.items() if v==raw), "")
+        if action: state.clear()
         cmd = ""
         if cb:
             await cb.answer()
             cmd = cb.data or ""
-        if cmd.startswith(("zp:yes:", "zp:no:")):
+        if cmd.startswith("s:") or action in ("pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
+            state.clear()
+            state["expires"]=time.monotonic()+900
+            await show(update,context,rpc,**({"key":cmd[2:]} if cmd else {"section":action}))
+            if action:
+                await rpc("stat",key=action)
+        elif state.get("prompt") and not cb and not action and not raw.startswith("/") and raw!=HOME:
+            if unsafe(raw):
+                await msg.reply_text("Отправьте только текст без личных данных. Для контактов, VIN и фотографий используйте сайт.",reply_markup=nav([[B("Защищённая форма",url=link("pick","manager"))]]))
+            else:
+                await show(update,context,rpc,key=state.pop("prompt"),text=raw)
+        elif cmd.startswith(("zp:yes:", "zp:no:")):
             ok = await rpc("confirm" if cmd.startswith("zp:yes:") else "decline", tg=user.id, value=cmd.split(":")[2])
             await cb.edit_message_text(f"Введите код {ok} в настройках того же браузера. Не сообщайте его другим." if ok else "Связь не установлена.")
         elif raw.startswith("/start zp_"):
@@ -150,13 +166,13 @@ async def handle(update, context):
                 state["query"].update(sort=cmd[3:],page=0)
             elif cmd in ("zp:next","zp:prev"):
                 state["query"]["page"]=max(0,state["query"]["page"]+(1 if cmd=="zp:next" else -1))
-            await results(msg,state,messages)
+            await results(msg,state,messages,user.id)
         else:
             state.clear()
             keys=list(labels.values())
             await msg.reply_text(cfg.get("welcome") or "Запчасти+ | Территория автозапчастей\nВыберите раздел. Личные данные указывайте только на сайте.",
                 reply_markup=ReplyKeyboardMarkup([keys[i:i+2] for i in range(0,len(keys),2)]+[[HOME]],resize_keyboard=True))
-        if action:
+        if action in ("contacts","catalog","search"):
             await rpc("stat",key=action)
     except ApplicationHandlerStop:
         raise
