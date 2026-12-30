@@ -43,6 +43,7 @@ async def show(update,ctx,rpc,**args):
                 return
         except (BadRequest, OSError, ValueError, Image.DecompressionBombError):
             pass
+    split_message=len(text)>1950
     while len(text)>1950:
         end=text.rfind("\n",0,1950)
         if end<1:
@@ -55,7 +56,7 @@ async def show(update,ctx,rpc,**args):
             return
         except BadRequest:
             pass
-    if update.callback_query and msg.text and "image" not in result:
+    if update.callback_query and msg.text and "image" not in result and not split_message:
         try:
             await msg.edit_text(text,reply_markup=keyboard,disable_web_page_preview=True)
             return
