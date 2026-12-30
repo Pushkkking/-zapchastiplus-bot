@@ -62,6 +62,8 @@ async def results(msg, state, messages,tg):
         available = "В наличии" if p["stock"] > 0 else ("Под заказ" if days is not None else "Нет в наличии")
         price = f'{p["price"]/100:,.2f} ₽'.replace(",", " ") if p["price"] else "Цена уточняется"
         text = f'{p["brand"]} {p["article"]}\n{p["name"][:380]}\n💰 {price}\n📦 {available}'
+        if days is None and p.get("termText"):
+            text += "\n🚚 "+p["termText"]
         if days is not None:
             text += f"\n🚚 Срок поставки, дней — {days}"
         rows = [[B("Посмотреть товар", url=link("item", p["id"]))]]
@@ -72,7 +74,7 @@ async def results(msg, state, messages,tg):
             rows.extend([[B(t,url=v) if v.startswith("https://") else B(t,callback_data=v) for t,v in row] for row in product["rows"]])
         else:
             rows.append([B("Оставить заявку",url=link("pick","text"))])
-        rows.append([B("Помощь менеджера", url=link("pick", "manager"))])
+        rows.append([B("Задать вопрос",callback_data="zp:manager")])
         if p["photo"]:
             try:
                 await msg.reply_photo(BASE+"/media/"+p["photo"]+".webp", caption=text, reply_markup=K(rows))
@@ -107,6 +109,7 @@ async def handle(update, context):
         labels = {k:(cfg.get("labels") or {}).get(k,v) for k,v in LABELS.items() if k not in cfg.get("off",[])}
         action = next((k for k,v in labels.items() if v==raw), "")
         if action: state.clear()
+        if raw in ("/link","/settings"): action="settings"
         if raw=="/start" or raw==HOME: state.clear()
         cmd = ""
         if cb:
@@ -141,7 +144,7 @@ async def handle(update, context):
         elif action=="contacts":
             data=await rpc("contacts")
             buttons=[[B("Позвонить",url=BASE+"/contacts.html")],[B("Построить маршрут",url=data["links"].get("2gis.ru",BASE+"/contacts.html"))],
-                     [B("Написать менеджеру",url=link("pick","manager"))],[B("Перейти на сайт",url=BASE)]]
+                     [B("Написать менеджеру",callback_data="zp:manager")],[B("Перейти на сайт",url=BASE)]]
             buttons.extend([B(k,url=v)] for k,v in data["links"].items() if k!="2gis.ru")
             await msg.reply_text("\n".join(data["lines"]) or "Контакты",reply_markup=nav(buttons))
         elif action=="search" or cmd=="zp:back" and state.get("search") and "search" in labels:
