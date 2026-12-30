@@ -25,7 +25,7 @@ def card_image(path):
 async def show(update,ctx,rpc,**args):
     msg=update.effective_message
     result=await rpc("store",tg=update.effective_user.id,**args)
-    buttons=[[B(title,url=v) if v.startswith("https://zapplus.ru/") else B(title,callback_data=v)
+    buttons=[[B(title,url=v) if v.startswith(("https://zapplus.ru/","https://admin.zapplus.ru/tools/shop.php?")) else B(title,callback_data=v)
               for title,v in row] for row in result["rows"]]
     buttons.append([B("← Назад",callback_data="zp:back"),B("🏠 Главное меню",callback_data="zp:home")])
     keyboard=K(buttons)

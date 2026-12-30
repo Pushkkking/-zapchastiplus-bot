@@ -101,7 +101,7 @@ async def handle(update, context):
     if state.get("expires", 0) < time.monotonic():
         state.clear()
     if user.id == OWNER_ID and raw == "/admin":
-        await msg.reply_text("Управление магазином",reply_markup=K([[B("Открыть админку",url="https://admin.zapplus.ru/manage")]]))
+        await msg.reply_text("Управление магазином",reply_markup=K([[B("📦 Управление заказами",callback_data="zp:dispatch")],[B("Открыть админку",url="https://admin.zapplus.ru/manage")]]))
         raise ApplicationHandlerStop
     try:
         cfg = await rpc("menu")
@@ -115,16 +115,18 @@ async def handle(update, context):
         if cb:
             await cb.answer()
             cmd = cb.data or ""
+            if cmd=="zp:dispatch" and user.id==OWNER_ID:
+                cmd,action="","dispatch"
             if cmd=="zp:manager" and "manager" in labels:
                 cmd,action="","manager"
-        if cmd.startswith("s:") or action in ("pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
+        if cmd.startswith("s:") or action in ("dispatch","pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
             state.clear()
             state["expires"]=time.monotonic()+900
             await show(update,context,rpc,**({"key":cmd[2:]} if cmd else {"section":action}))
             if action:
                 await rpc("stat",key=action)
         elif state.get("prompt") and not cb and not action and not raw.startswith("/") and raw!=HOME:
-            if unsafe(raw):
+            if unsafe(raw) and not (user.id==OWNER_ID and re.fullmatch(r"\d{2}\.\d{2}\.\d{4}",raw)):
                 await msg.reply_text("Отправьте только текст без личных данных. Для контактов, VIN и фотографий используйте сайт.",reply_markup=nav([[B("Защищённая форма",url=link("pick","manager"))]]))
             else:
                 await show(update,context,rpc,key=state.pop("prompt"),text=raw)
