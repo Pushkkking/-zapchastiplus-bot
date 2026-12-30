@@ -107,10 +107,13 @@ async def handle(update, context):
         labels = {k:(cfg.get("labels") or {}).get(k,v) for k,v in LABELS.items() if k not in cfg.get("off",[])}
         action = next((k for k,v in labels.items() if v==raw), "")
         if action: state.clear()
+        if raw=="/start" or raw==HOME: state.clear()
         cmd = ""
         if cb:
             await cb.answer()
             cmd = cb.data or ""
+            if cmd=="zp:manager" and "manager" in labels:
+                cmd,action="","manager"
         if cmd.startswith("s:") or action in ("pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
             state.clear()
             state["expires"]=time.monotonic()+900
@@ -160,7 +163,7 @@ async def handle(update, context):
             elif cmd.startswith("zp:brand:"):
                 state["query"]["brand"]=state["brands"][int(cmd.split(":")[2])]
             elif cmd.startswith("zp:alt:"):
-                await msg.reply_text(state["rows"][int(cmd.split(":")[2])]["analog"],reply_markup=nav([]))
+                await msg.reply_text("Возможные аналоги · совместимость требует проверки\n"+state["rows"][int(cmd.split(":")[2])]["analog"],reply_markup=nav([]))
                 raise ApplicationHandlerStop
             elif cmd in ("zp:price","zp:days"):
                 state["query"].update(sort=cmd[3:],page=0)
