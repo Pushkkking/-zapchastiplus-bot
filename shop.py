@@ -108,8 +108,8 @@ async def handle(update, context):
             cmd = cb.data or ""
         if cmd.startswith(("zp:yes:", "zp:no:")):
             ok = await rpc("confirm" if cmd.startswith("zp:yes:") else "decline", tg=user.id, value=cmd.split(":")[2])
-            await cb.edit_message_text("Связь подтверждена." if ok else "Связь не установлена.")
-        elif raw.startswith("/start zp_") and user.id==OWNER_ID:
+            await cb.edit_message_text(f"Введите код {ok} в настройках того же браузера. Не сообщайте его другим." if ok else "Связь не установлена.")
+        elif raw.startswith("/start zp_"):
             nonce = await rpc("claim", value=raw[10:], tg=user.id)
             if nonce:
                 await msg.reply_text("Подтвердите привязку только если вы начали её на сайте.", reply_markup=K([[
