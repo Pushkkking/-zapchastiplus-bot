@@ -14,7 +14,7 @@ from config import OWNER_ID
 BASE = "https://zapplus.ru"
 BRIDGE = os.getenv("ZAP_BRIDGE", "/home/pushkkking/domains/zapplus.ru/telegram/bridge.php")
 from interface import show, unsafe
-LABELS = dict(pick="🔍 Подобрать запчасти", search="🔎 Поиск по артикулу",
+LABELS = dict(bonus="💳 Мои бонусы", pick="🔍 Подобрать запчасти", search="🔎 Поиск по артикулу",
               catalog="🛍 Каталог",basket="🛒 Корзина",garage="🚗 Мой гараж",orders="📦 Мои заказы",
               requests="📋 Мои заявки",favorites="❤️ Избранное",manager="💬 Написать менеджеру",
               contacts="📍 Контакты",profile="👤 Личный кабинет",settings="⚙️ Настройки")
@@ -117,9 +117,10 @@ async def handle(update, context):
             cmd = cb.data or ""
             if cmd=="zp:dispatch" and user.id==OWNER_ID:
                 cmd,action="","dispatch"
+            if cmd=="zp:bonus": cmd,action="","bonus"
             if cmd=="zp:manager" and "manager" in labels:
                 cmd,action="","manager"
-        if cmd.startswith("s:") or action in ("dispatch","pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
+        if cmd.startswith("s:") or action in ("bonus","dispatch","pick","basket","garage","orders","favorites","manager","requests","profile","settings"):
             state.clear()
             state["expires"]=time.monotonic()+900
             await show(update,context,rpc,**({"key":cmd[2:]} if cmd else {"section":action}))
