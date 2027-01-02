@@ -100,8 +100,13 @@ async def handle(update, context):
     state = context.user_data.setdefault("shop", {})
     if state.get("expires", 0) < time.monotonic():
         state.clear()
-    if user.id == OWNER_ID and raw == "/admin":
-        await msg.reply_text("Управление магазином",reply_markup=K([[B("📦 Управление заказами",callback_data="zp:dispatch")],[B("Открыть админку",url="https://admin.zapplus.ru/manage")]]))
+    if user.id == OWNER_ID and raw in ("/admin","⚙️ Управление магазином"):
+        state.clear()
+        try:
+            await show(update,context,rpc,section="dispatch")
+        except Exception:
+            await msg.reply_text("Управление временно недоступно. Проверьте связь с сайтом.")
+
         raise ApplicationHandlerStop
     try:
         cfg = await rpc("menu")
@@ -115,6 +120,11 @@ async def handle(update, context):
         if cb:
             await cb.answer()
             cmd = cb.data or ""
+            if cmd.startswith("own:"):
+                if user.id==OWNER_ID and re.fullmatch(r"own:\d{1,12}",cmd):
+                    state.clear()
+                    await show(update,context,rpc,section="dispatch",number=int(cmd[4:]))
+                raise ApplicationHandlerStop
             if cmd=="zp:dispatch" and user.id==OWNER_ID:
                 cmd,action="","dispatch"
             if cmd=="zp:bonus": cmd,action="","bonus"
@@ -127,7 +137,7 @@ async def handle(update, context):
             if action:
                 await rpc("stat",key=action)
         elif state.get("prompt") and not cb and not action and not raw.startswith("/") and raw!=HOME:
-            if unsafe(raw) and not (user.id==OWNER_ID and re.fullmatch(r"\d{2}\.\d{2}\.\d{4}",raw)):
+            if unsafe(raw) and not (user.id==OWNER_ID and re.fullmatch(r"(?:[0-9]{1,7}|[0-9]{1,7}(?:[.,][0-9]{1,2})? [0-9]{1,3} [0-9]{1,3}|[0-9.]{10} [0-9.]{10})",raw)) and not (user.id==OWNER_ID and re.fullmatch(r"\d{2}\.\d{2}\.\d{4}",raw)):
                 await msg.reply_text("Отправьте только текст без личных данных. Для контактов, VIN и фотографий используйте сайт.",reply_markup=nav([[B("Защищённая форма",url=link("pick","manager"))]]))
             else:
                 await show(update,context,rpc,key=state.pop("prompt"),text=raw)
@@ -178,7 +188,7 @@ async def handle(update, context):
             await results(msg,state,messages,user.id)
         else:
             state.clear()
-            keys=list(labels.values())
+            keys=list(labels.values()) + (["⚙️ Управление магазином"] if user.id==OWNER_ID else [])
             await msg.reply_text(cfg.get("welcome") or "Запчасти+ | Территория автозапчастей\nВыберите раздел. Личные данные указывайте только на сайте.",
                 reply_markup=ReplyKeyboardMarkup([keys[i:i+2] for i in range(0,len(keys),2)]+[[HOME]],resize_keyboard=True))
         if action in ("contacts","catalog","search"):

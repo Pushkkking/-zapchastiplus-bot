@@ -63,7 +63,7 @@ async def show(update,ctx,rpc,**args):
         except BadRequest as e:
             if "not modified" in str(e).lower():
                 return
-    await msg.reply_text(text,reply_markup=keyboard,disable_web_page_preview=True,protect_content="image" in result)
+    await msg.reply_text(text,reply_markup=keyboard,disable_web_page_preview=True,protect_content=True)
 
 def unsafe(value):
     return not 2<=len(value)<=500 or bool(re.search(
